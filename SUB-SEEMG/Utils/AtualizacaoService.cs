@@ -159,6 +159,8 @@ namespace SUB.Utils
             }
 
             resultado.Manifesto = manifesto;
+            resultado.BytesManifestoAssinado = bytesManifesto;
+            resultado.BytesAssinaturaManifesto = bytesAssinatura;
             resultado.VersaoNova = manifesto.Versao;
             resultado.AtualizacaoDisponivel = nova > atual;
             resultado.Sucesso = true;
@@ -194,8 +196,37 @@ namespace SUB.Utils
 
             var pastaUpdate = Path.Combine(AppPaths.AppDataFolder, "update");
             Directory.CreateDirectory(pastaUpdate);
-            var caminhoFinal = Path.Combine(pastaUpdate, "SUB-" + NormalizarVersao(manifesto.Versao) + ".zip");
+            var caminhoFinal = Path.Combine(pastaUpdate, "SUB-Atualizacao-" + NormalizarVersao(manifesto.Versao) + ".zip");
             var caminhoParcial = caminhoFinal + ".part";
+
+            if (File.Exists(caminhoFinal))
+            {
+                if (PacoteLocalConfere(caminhoFinal, manifesto.Tamanho, manifesto.Sha256))
+                {
+                    resultado.Sucesso = true;
+                    resultado.CaminhoArquivo = caminhoFinal;
+                    resultado.Tamanho = manifesto.Tamanho;
+                    if (progresso != null)
+                        progresso.Report(new ProgressoDownload { BytesBaixados = manifesto.Tamanho, TotalBytes = manifesto.Tamanho });
+                    return resultado;
+                }
+
+                try
+                {
+                    File.Delete(caminhoFinal);
+                }
+                catch (IOException)
+                {
+                    resultado.Mensagem = "Não foi possível substituir o pacote de atualização anterior. Feche qualquer janela que esteja usando o arquivo e tente novamente.";
+                    return resultado;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    resultado.Mensagem = "Não foi possível substituir o pacote de atualização anterior. Verifique as permissões da pasta de dados e tente novamente.";
+                    return resultado;
+                }
+            }
+
             if (!EspacoSuficiente(pastaUpdate, manifesto.Tamanho))
             {
                 resultado.EspacoInsuficiente = true;
@@ -342,6 +373,28 @@ namespace SUB.Utils
             catch (UnauthorizedAccessException)
             {
                 return true;
+            }
+        }
+
+        internal static bool PacoteLocalConfere(string caminho, long tamanhoEsperado, string sha256Esperado)
+        {
+            if (string.IsNullOrWhiteSpace(caminho) || !File.Exists(caminho) || tamanhoEsperado <= 0 ||
+                string.IsNullOrWhiteSpace(sha256Esperado))
+                return false;
+
+            try
+            {
+                var info = new FileInfo(caminho);
+                return info.Length == tamanhoEsperado && string.Equals(
+                    CalcularSha256(caminho), sha256Esperado.Trim(), StringComparison.OrdinalIgnoreCase);
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
             }
         }
 

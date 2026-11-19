@@ -27,6 +27,17 @@ namespace SUB.Utils
             Salvar(new Registro { Manifesto = new AtualizacaoManifesto { Versao = manifesto.Versao, Data = manifesto.Data, Notas = manifesto.Notas != null && manifesto.Notas.Length > 4000 ? manifesto.Notas.Substring(0, 4000) + Environment.NewLine + "[notas truncadas]" : manifesto.Notas } });
         }
 
+        internal void RemoverPendente()
+        {
+            try
+            {
+                if (File.Exists(caminho))
+                    File.Delete(caminho);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
         internal Registro ObterDaVersao(string versao)
         {
             try

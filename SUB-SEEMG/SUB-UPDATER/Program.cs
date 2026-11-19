@@ -4,6 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -13,12 +18,29 @@ namespace SUB.Updater
     internal static class Program
     {
         private const string NomeMutex = "Local\\SUB-Updater";
+        private const string NomeMutexBootstrap = "Local\\SUB-Updater-Bootstrap";
+        private const string ChavePublicaAssinaturaXml = "<RSAKeyValue><Modulus>sRFREn6nY1ybpGJgg6uSw1w1/SDxlX4ffVlte1AyLIo4WQvTbLjqaFOCJM4lut9AHRrfnJ4GL+4jXacX4dObBAXFGdt8aUfvQc2JzlxhRMwr7Y4aupSGWo1bfagVMSkbVP5dgiARoM64lY5Bkeckf47+srP+j28PSha+aZnk8UE=</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
 
         private static string caminhoLog;
         private static bool semMensagens;
 
         [STAThread]
         private static int Main(string[] args)
+        {
+            var argumentos = LerArgs(args);
+            if (argumentos != null)
+            {
+                caminhoLog = Path.Combine(argumentos["dados"], "update", "updater.log");
+                semMensagens = argumentos.ContainsKey("sem-mensagens");
+            }
+
+            if (argumentos != null && !argumentos.ContainsKey("updater-protegido"))
+                return IniciarCopiaProtegida(args, argumentos);
+
+            return ExecutarComMutex(args);
+        }
+
+        private static int ExecutarComMutex(string[] args)
         {
             bool criado;
             using (var mutex = new Mutex(true, NomeMutex, out criado))
@@ -42,18 +64,150 @@ namespace SUB.Updater
             }
         }
 
+        private static int IniciarCopiaProtegida(string[] args, Dictionary<string, string> argumentos)
+        {
+            string pastaBootstrap = null;
+            try
+            {
+                using (var mutexBootstrap = new Mutex(false, NomeMutexBootstrap))
+                {
+                    if (!mutexBootstrap.WaitOne(TimeSpan.FromSeconds(15)))
+                        throw new IOException("Outra preparação do atualizador ainda está em andamento.");
+
+                    try
+                    {
+                        var raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SUB", "Updater", "Bootstrap");
+                        GarantirPastaProtegida(raiz);
+                        foreach (var anterior in Directory.GetDirectories(raiz))
+                        {
+                            if (!PastaBootstrapEmUso(anterior))
+                                TentarApagarDiretorio(anterior);
+                        }
+
+                        pastaBootstrap = Path.Combine(raiz, Guid.NewGuid().ToString("N"));
+                        GarantirPastaProtegida(pastaBootstrap);
+                        var origem = Assembly.GetExecutingAssembly().Location;
+                        var destino = Path.Combine(pastaBootstrap, "SUB-UPDATER.exe");
+                        File.Copy(origem, destino, false);
+                        Log("Cópia protegida do atualizador criada em: " + destino);
+
+                        var argumentosFilho = new List<string>(args)
+                        {
+                            "--updater-protegido",
+                            "--pid-bootstrap",
+                            Process.GetCurrentProcess().Id.ToString()
+                        };
+                        var info = new ProcessStartInfo
+                        {
+                            FileName = destino,
+                            Arguments = MontarLinhaArgumentos(argumentosFilho),
+                            WorkingDirectory = pastaBootstrap,
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        };
+                        if (Process.Start(info) == null)
+                            throw new InvalidOperationException("O Windows não iniciou a cópia protegida do atualizador.");
+                        return 0;
+                    }
+                    finally
+                    {
+                        mutexBootstrap.ReleaseMutex();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("Falha ao preparar a cópia protegida do atualizador: " + ex);
+                if (!string.IsNullOrEmpty(pastaBootstrap))
+                    TentarApagarDiretorio(pastaBootstrap);
+                int pid;
+                if (int.TryParse(argumentos["pid"], out pid))
+                {
+                    if (AguardarEncerramentoBootstrap(pid, 10000))
+                        TentarReabrir(Path.Combine(argumentos["pasta"], "SUB.exe"));
+                }
+                Avisar("Não foi possível preparar o atualizador com segurança. Nenhum arquivo do programa foi alterado.\n\n" + ex.Message);
+                return 10;
+            }
+        }
+
+        private static void GarantirPastaProtegida(string pasta)
+        {
+            var security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            var herdadas = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-18"), FileSystemRights.FullControl,
+                herdadas, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-544"), FileSystemRights.FullControl,
+                herdadas, PropagationFlags.None, AccessControlType.Allow));
+
+            if (Directory.Exists(pasta))
+                Directory.SetAccessControl(pasta, security);
+            else
+                Directory.CreateDirectory(pasta, security);
+        }
+
+        private static string MontarLinhaArgumentos(IEnumerable<string> argumentos)
+        {
+            var valores = new List<string>();
+            foreach (var argumento in argumentos)
+            {
+                var sb = new StringBuilder("\"");
+                var barrasInvertidas = 0;
+                foreach (var caractere in argumento ?? string.Empty)
+                {
+                    if (caractere == '\\')
+                    {
+                        barrasInvertidas++;
+                        continue;
+                    }
+
+                    if (caractere == '"')
+                    {
+                        sb.Append('\\', barrasInvertidas * 2 + 1).Append('"');
+                        barrasInvertidas = 0;
+                        continue;
+                    }
+
+                    sb.Append('\\', barrasInvertidas).Append(caractere);
+                    barrasInvertidas = 0;
+                }
+                sb.Append('\\', barrasInvertidas * 2).Append('"');
+                valores.Add(sb.ToString());
+            }
+            return string.Join(" ", valores);
+        }
+
+        private static bool AguardarEncerramentoBootstrap(int pid, int timeoutMilissegundos)
+        {
+            try
+            {
+                using (var processo = Process.GetProcessById(pid))
+                    return processo.WaitForExit(timeoutMilissegundos);
+            }
+            catch (ArgumentException)
+            {
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            }
+        }
+
         private static int Executar(string[] args)
         {
             var a = LerArgs(args);
             if (a == null || !SUB.Utils.VersaoAplicativo.FormatoValido(a["versao"]))
             {
-                Avisar("Argumentos inválidos.\nUso: SUB-UPDATER.exe --pid <pid> --pasta <instalação> --pacote <zip> --versao <0.0.0> --dados <dados> [--timeout <s>] [--sem-mensagens]");
+                Avisar("Argumentos inválidos.\nUso: SUB-UPDATER.exe --pid <pid> --pasta <instalação> --pacote <zip> --versao <0.0.0> --dados <dados> --manifesto <json> --assinatura <sig>");
                 return 2;
             }
 
             semMensagens = a.ContainsKey("sem-mensagens");
             caminhoLog = Path.Combine(a["dados"], "update", "updater.log");
             Directory.CreateDirectory(Path.GetDirectoryName(caminhoLog));
+            Log("Atualizador em execução: " + Assembly.GetExecutingAssembly().Location);
 
             var erro = ValidarPasta(a["pasta"], "pasta de instalação") ??
                        ValidarPasta(a["dados"], "pasta de dados");
@@ -101,18 +255,36 @@ namespace SUB.Updater
             if (resultadoEspera != 0)
                 return resultadoEspera;
 
+            int pidBootstrap;
+            if (a.ContainsKey("pid-bootstrap") &&
+                (!int.TryParse(a["pid-bootstrap"], out pidBootstrap) || !AguardarEncerramentoBootstrap(pidBootstrap, 10000)))
+            {
+                Log("A cópia inicial do atualizador não encerrou no prazo.");
+                Avisar("O atualizador não conseguiu liberar o executável antigo para a troca. Nenhum arquivo do programa foi alterado.");
+                TentarReabrir(Path.Combine(a["pasta"], "SUB.exe"));
+                return 8;
+            }
+
             var carimbo = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            var staging = Path.Combine(a["dados"], "update", "staging-" + carimbo);
+            var stagingProtegido = CriarPastaProtegida(carimbo);
+            var pacoteProtegido = Path.Combine(stagingProtegido, "pacote.zip");
+            var manifestoProtegido = Path.Combine(stagingProtegido, "version.json");
+            var assinaturaProtegida = Path.Combine(stagingProtegido, "version.json.sig");
+            var staging = Path.Combine(stagingProtegido, "staging");
             var rollbackDir = Path.Combine(a["dados"], "update", "rollback-" + carimbo);
 
             try
             {
-                ExtrairPacoteValidado(a["pacote"], staging);
+                File.Copy(a["pacote"], pacoteProtegido, false);
+                File.Copy(a["manifesto"], manifestoProtegido, false);
+                File.Copy(a["assinatura"], assinaturaProtegida, false);
+                ValidarManifestoEHash(manifestoProtegido, assinaturaProtegida, pacoteProtegido, versao);
+                ExtrairPacoteValidado(pacoteProtegido, staging);
             }
             catch (Exception ex)
             {
                 Log("Pacote rejeitado: " + ex.Message);
-                TentarApagarDiretorio(staging);
+                TentarApagarDiretorio(stagingProtegido);
                 Avisar("O pacote de atualização é inválido ou inseguro.\n\n" + ex.Message + "\n\nNada foi alterado.");
                 return 3;
             }
@@ -127,6 +299,7 @@ namespace SUB.Updater
                 {
                     Log("Lista do pacote inconsistente: falta " + rel);
                     TentarApagarDiretorio(staging);
+                    TentarApagarDiretorio(stagingProtegido);
                     Avisar("O pacote de atualização está incompleto (arquivos.txt não confere).\n\nNada foi alterado.");
                     return 3;
                 }
@@ -137,6 +310,7 @@ namespace SUB.Updater
             {
                 Log("FALHA NA TROCA: " + resultadoTroca.Erro);
                 RestaurarRollback(rollbackDir, resultadoTroca, a["pasta"]);
+                TentarApagarDiretorio(stagingProtegido);
                 Log("Rollback de arquivos concluído. Cópias preservadas em: " + rollbackDir);
                 Avisar("Falha ao aplicar a atualização.\n\n" + resultadoTroca.Erro +
                        "\n\nOs arquivos da versão anterior foram restaurados.");
@@ -152,6 +326,7 @@ namespace SUB.Updater
                     : "a versão do SUB.exe não corresponde a " + versao;
                 Log("VERIFICAÇÃO PÓS-TROCA FALHOU: " + detalhe);
                 RestaurarRollback(rollbackDir, resultadoTroca, a["pasta"]);
+                TentarApagarDiretorio(stagingProtegido);
                 Log("Rollback de arquivos concluído. Cópias preservadas em: " + rollbackDir);
                 Avisar("A atualização não passou na verificação final.\n\n" + detalhe +
                        "\n\nOs arquivos da versão anterior foram restaurados.");
@@ -159,7 +334,7 @@ namespace SUB.Updater
                 return 6;
             }
 
-            TentarApagarDiretorio(staging);
+            TentarApagarDiretorio(stagingProtegido);
             try { File.Delete(a["pacote"]); } catch (IOException) { Log("Não foi possível remover o pacote: " + a["pacote"]); }
 
             EscreverRestauracaoManual(rollbackDir, a["pasta"], a["dados"]);
@@ -196,12 +371,18 @@ namespace SUB.Updater
                     continue;
                 }
 
+                if (chave.Equals("updater-protegido", StringComparison.OrdinalIgnoreCase))
+                {
+                    mapa["updater-protegido"] = "1";
+                    continue;
+                }
+
                 if (i + 1 >= args.Length)
                     return null;
                 mapa[chave] = args[++i];
             }
 
-            var obrigatorios = new[] { "pid", "pasta", "pacote", "versao", "dados" };
+            var obrigatorios = new[] { "pid", "pasta", "pacote", "versao", "dados", "manifesto", "assinatura" };
             foreach (var obr in obrigatorios)
             {
                 if (!mapa.ContainsKey(obr) || string.IsNullOrWhiteSpace(mapa[obr]))
@@ -209,6 +390,79 @@ namespace SUB.Updater
             }
 
             return mapa;
+        }
+
+        private static string CriarPastaProtegida(string carimbo)
+        {
+            var raiz = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SUB", "Updater");
+            Directory.CreateDirectory(raiz);
+            var security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-18"), FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-544"), FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            var dir = Path.Combine(raiz, Guid.NewGuid().ToString("N") + "-" + carimbo);
+            Directory.CreateDirectory(dir, security);
+            return dir;
+        }
+
+        private static void ValidarManifestoEHash(string caminhoManifesto, string caminhoAssinatura, string caminhoZip, string versaoEsperada)
+        {
+            var bytes = File.ReadAllBytes(caminhoManifesto);
+            var assinaturaTexto = File.ReadAllText(caminhoAssinatura).Trim();
+            byte[] assinatura;
+            try { assinatura = Convert.FromBase64String(assinaturaTexto); }
+            catch (FormatException) { throw new InvalidDataException("assinatura do manifesto malformada"); }
+
+            using (var rsa = RSA.Create())
+            {
+                rsa.FromXmlString(ChavePublicaAssinaturaXml);
+                if (!rsa.VerifyData(bytes, assinatura, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
+                    throw new InvalidDataException("assinatura do manifesto inválida");
+            }
+
+            var json = new UTF8Encoding(false, true).GetString(RemoverBom(bytes));
+            var dados = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
+            if (dados == null)
+                throw new InvalidDataException("manifesto inválido");
+            var versao = ValorTexto(dados, "versao");
+            var sha256 = ValorTexto(dados, "sha256");
+            object tamanhoObj;
+            long tamanho;
+            if (!dados.TryGetValue("tamanho", out tamanhoObj) || !long.TryParse(Convert.ToString(tamanhoObj), out tamanho))
+                throw new InvalidDataException("tamanho inválido no manifesto");
+            if (!string.Equals(versao, versaoEsperada, StringComparison.Ordinal) || !SUB.Utils.VersaoAplicativo.FormatoValido(versao))
+                throw new InvalidDataException("versão do manifesto não corresponde à atualização solicitada");
+            if (!Regex.IsMatch(sha256 ?? string.Empty, "\\A[0-9a-fA-F]{64}\\z"))
+                throw new InvalidDataException("hash SHA-256 inválido no manifesto");
+            var info = new FileInfo(caminhoZip);
+            if (info.Length != tamanho)
+                throw new InvalidDataException("tamanho da cópia protegida não confere com o manifesto");
+            using (var sha = SHA256.Create())
+            using (var fs = new FileStream(caminhoZip, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var hash = BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", string.Empty);
+                if (!string.Equals(hash, sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("hash SHA-256 da cópia protegida não confere com a assinatura");
+            }
+        }
+
+        private static string ValorTexto(Dictionary<string, object> dados, string chave)
+        {
+            object valor;
+            return dados.TryGetValue(chave, out valor) ? Convert.ToString(valor) : null;
+        }
+
+        private static byte[] RemoverBom(byte[] bytes)
+        {
+            if (bytes != null && bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            {
+                var semBom = new byte[bytes.Length - 3];
+                Buffer.BlockCopy(bytes, 3, semBom, 0, semBom.Length);
+                return semBom;
+            }
+            return bytes ?? new byte[0];
         }
 
         private static string ValidarPasta(string pasta, string rotulo)
@@ -555,7 +809,13 @@ namespace SUB.Updater
         {
             try
             {
-                Process.Start(exe);
+                var inicio = new ProcessStartInfo
+                {
+                    FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"),
+                    Arguments = "\"" + exe + "\"",
+                    UseShellExecute = true
+                };
+                Process.Start(inicio);
                 return null;
             }
             catch (Exception ex)
@@ -585,6 +845,49 @@ namespace SUB.Updater
                     Directory.Delete(pasta, true);
             }
             catch (Exception ex) { Log("Não foi possível remover " + pasta + ": " + ex.Message); }
+        }
+
+        private static bool PastaBootstrapEmUso(string pasta)
+        {
+            string prefixo;
+            try
+            {
+                prefixo = Path.GetFullPath(pasta).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+
+            Process[] processos;
+            try
+            {
+                processos = Process.GetProcessesByName("SUB-UPDATER");
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+
+            bool verificacaoInconclusiva = false;
+            foreach (var processo in processos)
+            {
+                using (processo)
+                {
+                    try
+                    {
+                        var modulo = processo.MainModule;
+                        if (modulo != null && modulo.FileName.StartsWith(prefixo, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                    catch (Exception)
+                    {
+                        verificacaoInconclusiva = true;
+                    }
+                }
+            }
+
+            return verificacaoInconclusiva;
         }
 
         private static void Log(string mensagem)

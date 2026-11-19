@@ -193,7 +193,7 @@ namespace SUB.Forms.Usuario
 
             // Ao final, limpa TODOS os campos ocultos/desabilitados
             LimparCamposOcultos();
-            AtualizarAvisoEmail();
+
         }
 
         // Limpa valores de todos os controles invisíveis ou desabilitados (TextBox, MaskedTextBox, ComboBox, CheckBox)
@@ -265,7 +265,7 @@ namespace SUB.Forms.Usuario
 
         private void txtEmail_TextChanged(object sender, EventArgs e)
         {
-            AtualizarAvisoEmail();
+
             if (_suppressEmailTextChanged)
                 return;
             var tb = sender as TextBox;
@@ -283,13 +283,6 @@ namespace SUB.Forms.Usuario
                 tb.SelectionLength = selLen;
                 _suppressEmailTextChanged = false;
             }
-        }
-
-        private void AtualizarAvisoEmail()
-        {
-            bool bibliotecaria = string.Equals(cbUsuario.SelectedItem?.ToString(), "Bibliotecário(a)", StringComparison.OrdinalIgnoreCase);
-            lblAvisoEmail.Text = bibliotecaria ? "Será usado para entrar no SUB." : "*Caso não cadastrar um e-mail, não receberá notificações...";
-            lblAvisoEmail.Visible = bibliotecaria || string.IsNullOrWhiteSpace(txtEmail.Text);
         }
 
         private void txtTurma_Validating(object sender, CancelEventArgs e)

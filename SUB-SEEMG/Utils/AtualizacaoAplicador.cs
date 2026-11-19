@@ -1,6 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.ComponentModel;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Windows.Forms;
 using SUB.Models;
 
@@ -10,22 +13,6 @@ namespace SUB.Utils
     {
         public static string PastaInstalacao => Application.StartupPath;
         public static string CaminhoUpdaterInstalado => Path.Combine(Application.StartupPath, "SUB-UPDATER.exe");
-        public static string CaminhoUpdaterTemp => Path.Combine(AppPaths.UpdateFolder, "updater", "SUB-UPDATER.exe");
-
-        public static bool PastaInstalacaoGravavel()
-        {
-            try
-            {
-                var teste = Path.Combine(Application.StartupPath, ".sub-gravavel-" + Guid.NewGuid().ToString("N"));
-                File.WriteAllText(teste, "ok");
-                File.Delete(teste);
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
 
         public static string ValidarPacoteParaAplicar(string caminhoZip, AtualizacaoManifesto manifesto)
         {
@@ -85,21 +72,61 @@ namespace SUB.Utils
                 Directory.Delete(pastas[i], true);
         }
 
-        public static string IniciarUpdater(AtualizacaoManifesto manifesto, string caminhoZip)
+        public static string IniciarUpdater(AtualizacaoManifesto manifesto, string caminhoZip, byte[] bytesManifesto, byte[] bytesAssinatura)
         {
+            var manifestoLocal = Path.Combine(AppPaths.UpdateFolder, "manifesto-aplicar.json");
+            var assinaturaLocal = Path.Combine(AppPaths.UpdateFolder, "manifesto-aplicar.json.sig");
             try
             {
-                var destino = CaminhoUpdaterTemp;
-                Directory.CreateDirectory(Path.GetDirectoryName(destino));
-                File.Copy(CaminhoUpdaterInstalado, destino, true);
-                var args = string.Format("--pid {0} --pasta \"{1}\" --pacote \"{2}\" --versao \"{3}\" --dados \"{4}\"", Process.GetCurrentProcess().Id, PastaInstalacao, caminhoZip, AtualizacaoService.NormalizarVersao(manifesto.Versao), AppPaths.AppDataFolder);
-                Process.Start(destino, args);
+                if (bytesManifesto == null || bytesAssinatura == null)
+                    return "Não foi possível recuperar a assinatura validada da atualização. Verifique novamente as atualizações.";
+                Directory.CreateDirectory(AppPaths.UpdateFolder);
+                GarantirAcessoTemporarioAoAtualizador(AppPaths.UpdateFolder);
+                File.WriteAllBytes(manifestoLocal, bytesManifesto);
+                File.WriteAllBytes(assinaturaLocal, bytesAssinatura);
+                var info = new ProcessStartInfo
+                {
+                    FileName = CaminhoUpdaterInstalado,
+                    Arguments = string.Format("--pid {0} --pasta \"{1}\" --pacote \"{2}\" --versao \"{3}\" --dados \"{4}\" --manifesto \"{5}\" --assinatura \"{6}\"",
+                        Process.GetCurrentProcess().Id, PastaInstalacao, caminhoZip, AtualizacaoService.NormalizarVersao(manifesto.Versao), AppPaths.AppDataFolder, manifestoLocal, assinaturaLocal),
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WorkingDirectory = PastaInstalacao
+                };
+                Process.Start(info);
                 return null;
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                ApagarMetadadosTemporarios(manifestoLocal, assinaturaLocal);
+                return "A atualização foi cancelada na confirmação do Windows. Nada foi aplicado.";
             }
             catch (Exception ex)
             {
+                ApagarMetadadosTemporarios(manifestoLocal, assinaturaLocal);
                 return "Falha ao iniciar o atualizador: " + ex.Message;
             }
+        }
+
+        private static void ApagarMetadadosTemporarios(string manifesto, string assinatura)
+        {
+            try { if (File.Exists(manifesto)) File.Delete(manifesto); } catch (IOException) { }
+            try { if (File.Exists(assinatura)) File.Delete(assinatura); } catch (IOException) { }
+        }
+
+        private static void GarantirAcessoTemporarioAoAtualizador(string pasta)
+        {
+            var security = Directory.GetAccessControl(pasta);
+            var herdadas = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-18"), FileSystemRights.FullControl,
+                herdadas, PropagationFlags.None, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-544"), FileSystemRights.Modify,
+                herdadas, PropagationFlags.None, AccessControlType.Allow));
+            var usuario = WindowsIdentity.GetCurrent().User;
+            if (usuario != null)
+                security.AddAccessRule(new FileSystemAccessRule(usuario, FileSystemRights.FullControl,
+                    herdadas, PropagationFlags.None, AccessControlType.Allow));
+            Directory.SetAccessControl(pasta, security);
         }
 
         public static void ConcluirAtualizacaoPendente()

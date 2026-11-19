@@ -8,8 +8,10 @@ using System.Linq;
 using System.Windows.Forms;
 using SUB.Models;
 using SUB.Utils;
-using iTextSharp.text;
-using iTextSharp.text.pdf;
+using SUB.Utils.Etiquetas;
+using PdfSharp.Drawing;
+using PdfSharp.Fonts;
+using PdfSharp.Pdf;
 
 namespace SUB.Forms.Inicio
 {
@@ -58,91 +60,99 @@ namespace SUB.Forms.Inicio
             var configuracao = InstituicaoConfiguracaoStore.Carregar();
             string instituicao = string.IsNullOrWhiteSpace(configuracao?.Nome) ? "Biblioteca Escolar" : configuracao.Nome;
             DateTime agora = DateTime.Now;
-            Document doc = new Document(PageSize.A4, 40, 40, 40, 40);
-            using (var fs = new FileStream(dlg.FileName, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                PdfWriter.GetInstance(doc, fs);
-                doc.Open();
-                var titulo = FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 15);
-                var destaque = FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 11);
-                var normal = FontFactory.GetFont(FontFactory.HELVETICA, 10.5f);
-                var pequeno = FontFactory.GetFont(FontFactory.HELVETICA, 8.5f);
-                var cabecalho = new PdfPTable(2)
-                {
-                    WidthPercentage = 100,
-                    SpacingAfter = 22f
-                };
-                cabecalho.SetWidths(new[] { 0.55f, 6.45f });
-                var selo = new PdfPCell
-                {
-                    Border = iTextSharp.text.Rectangle.BOTTOM_BORDER,
-                    BorderColorBottom = new BaseColor(203, 213, 225),
-                    BorderWidthBottom = 0.5f,
-                    VerticalAlignment = Element.ALIGN_MIDDLE,
-                    PaddingBottom = 7f
-                };
-                try
-                {
-                    string caminhoMarca = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "sub-monocromatico.png");
-                    var marca = iTextSharp.text.Image.GetInstance(caminhoMarca);
-                    marca.ScaleToFit(25f, 25f);
-                    selo.AddElement(marca);
-                }
-                catch
-                {
-                }
+            if (GlobalFontSettings.FontResolver == null)
+                GlobalFontSettings.FontResolver = new SegoeUiFontResolver();
 
-                cabecalho.AddCell(selo);
-                var assinatura = new Phrase();
-                assinatura.Add(new Chunk("Sistema Único Bibliotecário\n", FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 10.5f, new BaseColor(31, 41, 55))));
-                assinatura.Add(new Chunk(instituicao, FontFactory.GetFont(FontFactory.HELVETICA, 9.5f, new BaseColor(75, 85, 99))));
-                cabecalho.AddCell(new PdfPCell(assinatura) { Border = iTextSharp.text.Rectangle.BOTTOM_BORDER, BorderColorBottom = new BaseColor(203, 213, 225), BorderWidthBottom = 0.5f, VerticalAlignment = Element.ALIGN_MIDDLE, PaddingLeft = 8f, PaddingBottom = 7f });
-                doc.Add(cabecalho);
-                doc.Add(new Paragraph("NOTIFICAÇÃO DE DEVOLUÇÃO EM ATRASO", titulo) { Alignment = Element.ALIGN_CENTER, SpacingAfter = 16f });
-                doc.Add(new Paragraph("Data: " + agora.ToString("dd 'de' MMMM 'de' yyyy", new CultureInfo("pt-BR")), normal) { SpacingAfter = 14f });
-                doc.Add(new Paragraph("À família ou ao(à) responsável legal pelo(a) estudante " + devedor.Nome + (string.IsNullOrWhiteSpace(devedor.Turma) ? "." : " — Turma: " + devedor.Turma + "."), normal) { SpacingAfter = 14f });
-                var aviso = new PdfPCell(new Phrase("PENDÊNCIA REGISTRADA", FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 9, new BaseColor(52, 58, 64))))
+            using (var doc = new PdfDocument())
+            {
+                doc.Info.Title = "Notificação de devolução em atraso";
+                var page = doc.AddPage();
+                page.Size = PdfSharp.PageSize.A4;
+                using (var gfx = XGraphics.FromPdfPage(page))
                 {
-                    BackgroundColor = new BaseColor(243, 244, 246),
-                    BorderColor = new BaseColor(209, 213, 219),
-                    Padding = 7f
-                };
-                var caixaAviso = new PdfPTable(1)
-                {
-                    WidthPercentage = 100,
-                    SpacingAfter = 14f
-                };
-                caixaAviso.AddCell(aviso);
-                doc.Add(caixaAviso);
-                doc.Add(new Paragraph("Esta notificação formal registra pendência de devolução dos itens relacionados abaixo. Solicitamos a regularização junto à Biblioteca Escolar com prioridade. A pendência permanecerá registrada até a devolução dos itens ou a tratativa pela biblioteca.", normal) { SpacingAfter = 14f });
-                var item = itens[0];
-                var pendencia = new PdfPTable(1)
-                {
-                    WidthPercentage = 100,
-                    SpacingAfter = 22f
-                };
-                var conteudoPendencia = new PdfPCell
-                {
-                    BorderColor = new BaseColor(209, 213, 219),
-                    Padding = 14f
-                };
-                conteudoPendencia.AddElement(new Paragraph("ITEM COM DEVOLUÇÃO EM ATRASO", FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 9, new BaseColor(75, 85, 99))) { SpacingAfter = 8f });
-                conteudoPendencia.AddElement(new Paragraph(item.Titulo ?? "Livro não identificado", FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 14, new BaseColor(31, 41, 55))) { SpacingAfter = 3f });
-                if (!string.IsNullOrWhiteSpace(item.Autor))
-                    conteudoPendencia.AddElement(new Paragraph("Autor: " + item.Autor, normal) { SpacingAfter = 14f });
-                var dadosItem = new PdfPTable(2)
-                {
-                    WidthPercentage = 100
-                };
-                dadosItem.SetWidths(new[] { 1f, 1f });
-                dadosItem.AddCell(new PdfPCell(new Phrase("DEVOLUÇÃO PREVISTA\n" + item.DataDevolucaoPrevista.ToString("dd/MM/yyyy"), FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 10, new BaseColor(52, 58, 64)))) { Border = iTextSharp.text.Rectangle.NO_BORDER, BackgroundColor = new BaseColor(243, 244, 246), Padding = 10f });
-                dadosItem.AddCell(new PdfPCell(new Phrase("DIAS EM ATRASO\n" + item.DiasAtraso, FontFactory.GetFont(FontFactory.HELVETICA_BOLD, 10, new BaseColor(52, 58, 64)))) { Border = iTextSharp.text.Rectangle.NO_BORDER, BackgroundColor = new BaseColor(243, 244, 246), Padding = 10f, HorizontalAlignment = Element.ALIGN_CENTER });
-                conteudoPendencia.AddElement(dadosItem);
-                pendencia.AddCell(conteudoPendencia);
-                doc.Add(pendencia);
-                doc.Add(new Paragraph("Atenciosamente,\nBiblioteca Escolar de " + instituicao, normal) { SpacingAfter = 24f });
-                doc.Add(new Paragraph("Em caso de dúvidas, procure a Biblioteca Escolar.\nGerado pelo SUB — Sistema Único Bibliotecário", pequeno) { Alignment = Element.ALIGN_CENTER });
-                doc.Close();
+                    var cinzaEscuro = XColor.FromArgb(31, 41, 55);
+                    var cinzaMedio = XColor.FromArgb(75, 85, 99);
+                    var borda = new XPen(XColor.FromArgb(203, 213, 225), 0.6);
+                    var fundo = new XSolidBrush(XColor.FromArgb(243, 244, 246));
+                    var fonteTitulo = new XFont(SegoeUiFontResolver.FamilyName, 15, XFontStyleEx.Bold);
+                    var fonteDestaque = new XFont(SegoeUiFontResolver.FamilyName, 11, XFontStyleEx.Bold);
+                    var fonteNormal = new XFont(SegoeUiFontResolver.FamilyName, 10.5, XFontStyleEx.Regular);
+                    var fontePequena = new XFont(SegoeUiFontResolver.FamilyName, 8.5, XFontStyleEx.Regular);
+                    var largura = page.Width.Point - 80;
+                    var x = 40.0;
+                    var y = 40.0;
+
+                    try
+                    {
+                        string caminhoMarca = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "sub-monocromatico.png");
+                        using (var marca = XImage.FromFile(caminhoMarca))
+                            gfx.DrawImage(marca, x, y, 25, 25);
+                    }
+                    catch
+                    {
+                    }
+
+                    gfx.DrawString("Sistema Único Bibliotecário", new XFont(SegoeUiFontResolver.FamilyName, 10.5, XFontStyleEx.Bold),
+                        new XSolidBrush(cinzaEscuro), new XPoint(x + 36, y + 11));
+                    gfx.DrawString(instituicao, new XFont(SegoeUiFontResolver.FamilyName, 9.5, XFontStyleEx.Regular),
+                        new XSolidBrush(cinzaMedio), new XPoint(x + 36, y + 26));
+                    y += 39;
+                    gfx.DrawLine(borda, x, y, x + largura, y);
+                    y += 25;
+
+                    gfx.DrawString("NOTIFICAÇÃO DE DEVOLUÇÃO EM ATRASO", fonteTitulo,
+                        new XSolidBrush(XColor.FromArgb(17, 24, 39)), new XRect(x, y, largura, 24), XStringFormats.TopCenter);
+                    y += 38;
+                    y = DesenharTextoQuebrado(gfx, "Data: " + agora.ToString("dd 'de' MMMM 'de' yyyy", new CultureInfo("pt-BR")),
+                        fonteNormal, new XSolidBrush(cinzaEscuro), x, y, largura, 15) + 10;
+                    y = DesenharTextoQuebrado(gfx, "À família ou ao(à) responsável legal pelo(a) estudante " + devedor.Nome +
+                        (string.IsNullOrWhiteSpace(devedor.Turma) ? "." : " — Turma: " + devedor.Turma + "."),
+                        fonteNormal, new XSolidBrush(cinzaEscuro), x, y, largura, 15) + 12;
+
+                    gfx.DrawRectangle(fundo, x, y, largura, 28);
+                    gfx.DrawRectangle(borda, x, y, largura, 28);
+                    gfx.DrawString("PENDÊNCIA REGISTRADA", fonteDestaque, new XSolidBrush(XColor.FromArgb(52, 58, 64)),
+                        new XRect(x + 9, y + 5, largura - 18, 18), XStringFormats.CenterLeft);
+                    y += 42;
+                    y = DesenharTextoQuebrado(gfx,
+                        "Esta notificação formal registra pendência de devolução dos itens relacionados abaixo. Solicitamos a regularização junto à Biblioteca Escolar com prioridade. A pendência permanecerá registrada até a devolução dos itens ou a tratativa pela biblioteca.",
+                        fonteNormal, new XSolidBrush(cinzaEscuro), x, y, largura, 15) + 18;
+
+                    var item = itens[0];
+                    var inicioCartao = y;
+                    var cartaoPadding = 14.0;
+                    gfx.DrawString("ITEM COM DEVOLUÇÃO EM ATRASO", new XFont(SegoeUiFontResolver.FamilyName, 9, XFontStyleEx.Bold),
+                        new XSolidBrush(cinzaMedio), new XPoint(x + cartaoPadding, y + 11));
+                    y += 27;
+                    y = DesenharTextoQuebrado(gfx, item.Titulo ?? "Livro não identificado",
+                        new XFont(SegoeUiFontResolver.FamilyName, 14, XFontStyleEx.Bold), new XSolidBrush(cinzaEscuro),
+                        x + cartaoPadding, y, largura - cartaoPadding * 2, 19) + 5;
+                    if (!string.IsNullOrWhiteSpace(item.Autor))
+                        y = DesenharTextoQuebrado(gfx, "Autor: " + item.Autor, fonteNormal, new XSolidBrush(cinzaEscuro),
+                            x + cartaoPadding, y, largura - cartaoPadding * 2, 15) + 14;
+
+                    var celulaY = y;
+                    var celulaLargura = (largura - cartaoPadding * 2 - 8) / 2;
+                    gfx.DrawRectangle(fundo, x + cartaoPadding, celulaY, celulaLargura, 45);
+                    gfx.DrawRectangle(fundo, x + cartaoPadding + celulaLargura + 8, celulaY, celulaLargura, 45);
+                    gfx.DrawString("DEVOLUÇÃO PREVISTA", fonteDestaque, new XSolidBrush(XColor.FromArgb(52, 58, 64)),
+                        new XRect(x + cartaoPadding + 9, celulaY + 6, celulaLargura - 18, 15), XStringFormats.CenterLeft);
+                    gfx.DrawString(item.DataDevolucaoPrevista.ToString("dd/MM/yyyy"), fonteNormal, new XSolidBrush(cinzaEscuro),
+                        new XRect(x + cartaoPadding + 9, celulaY + 24, celulaLargura - 18, 15), XStringFormats.CenterLeft);
+                    gfx.DrawString("DIAS EM ATRASO", fonteDestaque, new XSolidBrush(XColor.FromArgb(52, 58, 64)),
+                        new XRect(x + cartaoPadding + celulaLargura + 17, celulaY + 6, celulaLargura - 18, 15), XStringFormats.CenterLeft);
+                    gfx.DrawString(item.DiasAtraso.ToString(CultureInfo.InvariantCulture), fonteNormal, new XSolidBrush(cinzaEscuro),
+                        new XRect(x + cartaoPadding + celulaLargura + 17, celulaY + 24, celulaLargura - 18, 15), XStringFormats.CenterLeft);
+                    y += 59;
+                    gfx.DrawRectangle(borda, x, inicioCartao, largura, y - inicioCartao);
+                    y += 18;
+
+                    y = DesenharTextoQuebrado(gfx, "Atenciosamente,\nBiblioteca Escolar de " + instituicao,
+                        fonteNormal, new XSolidBrush(cinzaEscuro), x, y, largura, 15) + 20;
+                    gfx.DrawString("Em caso de dúvidas, procure a Biblioteca Escolar.\nGerado pelo SUB — Sistema Único Bibliotecário",
+                        fontePequena, new XSolidBrush(cinzaMedio), new XRect(x, y, largura, 30), XStringFormats.TopCenter);
+                }
+                doc.Save(dlg.FileName);
             }
 
             RegistrarComunicadoAtraso(devedor.UsuarioId, instituicao, agora, itens);
@@ -154,6 +164,36 @@ namespace SUB.Forms.Inicio
             catch
             {
             }
+        }
+
+        private static double DesenharTextoQuebrado(XGraphics gfx, string texto, XFont fonte, XBrush pincel,
+            double x, double y, double largura, double alturaLinha)
+        {
+            foreach (var paragrafo in (texto ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
+            {
+                var linha = string.Empty;
+                foreach (var palavra in paragrafo.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var candidata = linha.Length == 0 ? palavra : linha + " " + palavra;
+                    if (linha.Length > 0 && gfx.MeasureString(candidata, fonte).Width > largura)
+                    {
+                        gfx.DrawString(linha, fonte, pincel, new XPoint(x, y + fonte.Size));
+                        y += alturaLinha;
+                        linha = palavra;
+                    }
+                    else
+                    {
+                        linha = candidata;
+                    }
+                }
+
+                if (linha.Length > 0)
+                {
+                    gfx.DrawString(linha, fonte, pincel, new XPoint(x, y + fonte.Size));
+                    y += alturaLinha;
+                }
+            }
+            return y;
         }
 
         private List<ItemComunicadoAtraso> ObterItensAtrasadosPorUsuario(int usuarioId)

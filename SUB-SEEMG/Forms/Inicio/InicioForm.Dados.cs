@@ -71,7 +71,7 @@ ORDER BY DiasAtraso DESC, DataLimite ASC";
             {
                 try
                 {
-                    var logDir = Path.Combine(Application.StartupPath, "logs");
+                    var logDir = Path.Combine(AppPaths.AppDataFolder, "logs");
                     Directory.CreateDirectory(logDir);
                     File.AppendAllText(Path.Combine(logDir, "inicio_obter_devedores.log"), DateTime.Now + " - " + ex.Message + Environment.NewLine + ex.StackTrace + Environment.NewLine);
                 }
@@ -247,7 +247,7 @@ ORDER BY Qtd DESC, UltimoEmprestimo DESC;
             {
                 try
                 {
-                    var logDir = Path.Combine(Application.StartupPath, "logs");
+                    var logDir = Path.Combine(AppPaths.AppDataFolder, "logs");
                     Directory.CreateDirectory(logDir);
                     File.AppendAllText(Path.Combine(logDir, "inicio_obter_top_usuario.log"), DateTime.Now + " - " + ex.Message + Environment.NewLine + ex.StackTrace + Environment.NewLine);
                 }
@@ -291,7 +291,7 @@ ORDER BY Qtd DESC, UltimoEmprestimo DESC;
             {
                 try
                 {
-                    var logDir = Path.Combine(Application.StartupPath, "logs");
+                    var logDir = Path.Combine(AppPaths.AppDataFolder, "logs");
                     Directory.CreateDirectory(logDir);
                     File.AppendAllText(Path.Combine(logDir, "inicio_obter_estatisticas.log"), DateTime.Now + " - " + ex.Message + Environment.NewLine + ex.StackTrace + Environment.NewLine);
                 }
@@ -368,7 +368,7 @@ ORDER BY TotalEmprestimos DESC, l.Nome";
             {
                 try
                 {
-                    var logDir = Path.Combine(Application.StartupPath, "logs");
+                    var logDir = Path.Combine(AppPaths.AppDataFolder, "logs");
                     Directory.CreateDirectory(logDir);
                     File.AppendAllText(Path.Combine(logDir, "inicio_obter_livros.log"), DateTime.Now + " - " + ex.Message + Environment.NewLine + ex.StackTrace + Environment.NewLine);
                 }

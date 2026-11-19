@@ -18,7 +18,14 @@ if (-not (Test-Path $ChavePrivada)) {
 $bytes = [IO.File]::ReadAllBytes((Resolve-Path $Manifesto))
 
 $rsa = [System.Security.Cryptography.RSA]::Create()
-$rsa.FromXmlString([IO.File]::ReadAllText($ChavePrivada))
+try {
+    $rsa.FromXmlString([IO.File]::ReadAllText($ChavePrivada))
+    $raiz = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    $servico = [IO.File]::ReadAllText((Join-Path $raiz 'SUB-SEEMG\Utils\AtualizacaoService.cs'))
+    $publica = [regex]::Match($servico, '<RSAKeyValue>.*?</RSAKeyValue>').Value
+    if (!$publica -or $rsa.ToXmlString($false) -ne $publica) {
+        throw 'A chave privada não corresponde à chave pública confiada pelo aplicativo.'
+    }
 
 $assinatura = $rsa.SignData(
     $bytes,
@@ -30,3 +37,4 @@ $caminhoSig = "$Manifesto.sig"
 
 Write-Output "Assinatura gravada em: $caminhoSig"
 Write-Output "Publique version.json e version.json.sig juntos, com os bytes do JSON exatamente como estao agora."
+} finally { $rsa.Dispose() }

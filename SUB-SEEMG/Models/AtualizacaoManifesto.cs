@@ -34,6 +34,8 @@ namespace SUB.Models
         public string VersaoAtual { get; set; }
         public string VersaoNova { get; set; }
         public AtualizacaoManifesto Manifesto { get; set; }
+        public byte[] BytesManifestoAssinado { get; set; }
+        public byte[] BytesAssinaturaManifesto { get; set; }
     }
 
     public class ProgressoDownload

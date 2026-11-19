@@ -8,7 +8,7 @@
 
 ![Plataforma: Windows](https://img.shields.io/badge/Plataforma-Windows-1F487E?style=flat-square)
 ![Tecnologia: .NET Framework 4.8](https://img.shields.io/badge/.NET_Framework-4.8-512BD4?style=flat-square)
-![Status: em desenvolvimento](https://img.shields.io/badge/Status-Em_desenvolvimento-B7791F?style=flat-square)
+![Status: versão 1.0.0](https://img.shields.io/badge/Status-1.0.0-2D6A4F?style=flat-square)
 
 </div>
 
@@ -24,7 +24,7 @@ O **SUB** reúne acervo, usuários, empréstimos e relatórios em uma aplicaçã
 
 Cada instalação possui sua própria base de dados e identidade institucional. As atividades principais funcionam **sem conexão com a internet**, com armazenamento local. A busca opcional de informações por ISBN e a consulta de atualizações utilizam conexão.
 
-> **Em desenvolvimento:** o código da branch `main` pode conter mudanças ainda em validação. Os pacotes para distribuição são disponibilizados em [Releases](https://github.com/LouasDev/SistemaBiblioteca/releases), quando publicados.
+O pacote público é distribuído pelas [Releases](https://github.com/LouasDev/SistemaBiblioteca/releases). A instalação é local e cada conta do Windows mantém seus próprios dados.
 
 <a id="funcionalidades"></a>
 
@@ -45,20 +45,22 @@ O painel é acessado pelo perfil **Bibliotecário(a)**. Alunos, professores e de
 
 ## Primeiros passos
 
-**Requisitos para uso:** Windows e .NET Framework 4.8.
+**Requisitos para uso:** Windows 10 ou 11. O instalador configura o .NET Framework 4.8 quando ele ainda não está disponível e precisa de internet nessa etapa.
 
-1. Quando disponível, baixe o pacote `SUB-X.Y.Z.zip` em [Releases](https://github.com/LouasDev/SistemaBiblioteca/releases).
-2. Extraia todo o conteúdo para uma pasta com permissão de gravação e execute `SUB.exe`.
+1. Baixe `SUB-Setup-X.Y.Z.exe` em [Releases](https://github.com/LouasDev/SistemaBiblioteca/releases) e execute o instalador.
+2. Confirme a instalação administrativa. O SUB será instalado em `Program Files`, com atalhos do Menu Iniciar e da Área de Trabalho para todos os usuários do computador.
 3. Siga o assistente para configurar a instituição e criar a primeira conta de bibliotecário.
 4. Guarde o **TXT de recuperação** em local seguro: ele é necessário para recuperação de senha e autorização do reset.
+
+O arquivo `SUB-Atualizacao-X.Y.Z.zip` é usado exclusivamente pelo atualizador interno. Não o extraia nem execute seus arquivos para instalar o aplicativo.
 
 Os arquivos **Source code** do GitHub precisam ser compilados. Para executar a partir do código-fonte, consulte o [guia de desenvolvimento](docs/DESENVOLVIMENTO.md).
 
 ### Dados e atualizações
 
-Os dados ficam em `%LOCALAPPDATA%\SUB`, associados à conta do Windows. O reset apaga definitivamente essa área, incluindo configurações e backups locais, após as verificações e a confirmação final.
+Os dados ficam em `%LOCALAPPDATA%\SUB`, separados por conta do Windows. Desinstalar o programa remove os arquivos e atalhos instalados, mas preserva esses dados. O reset apaga definitivamente a área da conta atual, incluindo configurações e backups locais, após as verificações e a confirmação final.
 
-As versões seguem o padrão **`0.0.0`**, como `1.0.2`. O aplicativo recebe atualizações por releases com pacotes assinados; alterações no código-fonte só chegam aos usuários quando uma nova versão é publicada.
+As versões seguem o padrão **`0.0.0`**, como `1.0.2`. Para atualizar, abra **Configurações → Verificar atualizações**, leia as novidades e escolha **Baixar e atualizar**. A tela acompanha o download e permite cancelá-lo. Quando o pacote estiver pronto, o Windows pedirá autorização administrativa; depois, o SUB fecha por alguns instantes e abre sozinho já atualizado. Se a autorização for cancelada, o SUB continua aberto e você pode tentar novamente mais tarde. Não é necessário abrir o instalador para atualizar. Alterações no código-fonte só chegam às escolas quando uma nova versão é publicada.
 
 <a id="tecnologias"></a>
 
@@ -76,7 +78,7 @@ As versões seguem o padrão **`0.0.0`**, como `1.0.2`. O aplicativo recebe atua
 | **Interface** | Windows Forms · controles personalizados |
 | **Banco de dados local** | SQL Server Compact 4.0 · ADO.NET |
 | **Planilhas** | ClosedXML |
-| **Documentos PDF** | iTextSharp · PDFsharp |
+| **Documentos PDF** | PDFsharp |
 | **Códigos de barras** | ZXing.Net |
 | **Configurações e manifestos JSON** | Newtonsoft.Json |
 
@@ -129,4 +131,4 @@ Agradecemos também à **Secretaria de Estado de Educação de Minas Gerais (SEE
 
 ## Licença
 
-O projeto tem como objetivo a distribuição open source. A aplicação menciona MIT, mas o arquivo `LICENSE` ainda precisa ser formalizado pelos responsáveis. As dependências mantêm suas próprias licenças.
+O código do projeto está sob [MIT](LICENSE). As dependências mantêm suas próprias licenças; veja [Avisos de dependências](THIRD-PARTY-NOTICES.md).

@@ -13,6 +13,8 @@ namespace SUB.Forms.Configuracoes
         private const int TimeoutDownloadSegundos = 600;
         internal const int LimiteNotasCaracteres = 4000;
         private AtualizacaoManifesto manifestoDisponivel;
+        private byte[] bytesManifestoDisponivel;
+        private byte[] bytesAssinaturaDisponivel;
         private AtualizacaoManifesto notasDisponiveis;
         private CancellationTokenSource ctsDownload;
         private bool downloadEmAndamento;
@@ -72,6 +74,8 @@ namespace SUB.Forms.Configuracoes
         internal void ApresentarResultadoVerificacao(ResultadoVerificacaoAtualizacao resultado)
         {
             manifestoDisponivel = resultado.Sucesso && resultado.AtualizacaoDisponivel ? resultado.Manifesto : null;
+            bytesManifestoDisponivel = manifestoDisponivel == null ? null : resultado.BytesManifestoAssinado;
+            bytesAssinaturaDisponivel = manifestoDisponivel == null ? null : resultado.BytesAssinaturaManifesto;
             if (resultado.Sucesso && resultado.Manifesto != null)
                 notasDisponiveis = resultado.Manifesto;
             btnNovidades.Enabled = notasDisponiveis != null;
@@ -95,17 +99,6 @@ namespace SUB.Forms.Configuracoes
                 novidades.AplicarTema(corSelecionada);
                 if (novidades.ShowDialog(this) != DialogResult.OK)
                     return;
-            }
-
-            if (!ConfirmarSenhaUsuarioLogado("Digite sua senha para confirmar a atualização do SUB:"))
-                return;
-            var confirmacao = MessageBox.Show("O SUB será fechado e abrirá sozinho para aplicar a versão " + manifestoDisponivel.Versao + ".\n\n" + "Os dados (banco e configurações) serão preservados com backup automático.\n\n" + "Deseja continuar?", "Atualização", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (confirmacao != DialogResult.Yes)
-                return;
-            if (!AtualizacaoAplicador.PastaInstalacaoGravavel())
-            {
-                MessageBox.Show("A pasta do programa não permite gravação. A atualização não pode ser aplicada aqui.", "Atualização", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
             }
 
             if (!File.Exists(AtualizacaoAplicador.CaminhoUpdaterInstalado))
@@ -173,21 +166,23 @@ namespace SUB.Forms.Configuracoes
                     return;
                 }
 
-                var aplicar = MessageBox.Show("Download e backup concluídos.\n\nO SUB fechará agora e reabrirá sozinho na versão " + manifestoDisponivel.Versao + ".\n\nDeseja aplicar a atualização agora?", "Atualização", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                if (aplicar != DialogResult.Yes)
-                {
-                    lblStatusAtualizacao.Text = "Atualização não aplicada. O pacote continua disponível para aplicar depois.";
-                    btnAtualizar.Visible = true;
-                    return;
-                }
-
                 // As notas ficam locais para abrir uma vez após entrar na versão instalada.
-                new NovidadesAtualizacaoStore(AppPaths.UpdateFolder).Preparar(manifestoDisponivel);
-                erro = AtualizacaoAplicador.IniciarUpdater(manifestoDisponivel, resultado.CaminhoArquivo);
+                var novidadesStore = new NovidadesAtualizacaoStore(AppPaths.UpdateFolder);
+                novidadesStore.Preparar(manifestoDisponivel);
+                erro = AtualizacaoAplicador.IniciarUpdater(manifestoDisponivel, resultado.CaminhoArquivo,
+                    bytesManifestoDisponivel, bytesAssinaturaDisponivel);
                 if (erro != null)
                 {
-                    MessageBox.Show(erro, "Atualização", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    lblStatusAtualizacao.Text = "Falha ao iniciar o atualizador.";
+                    novidadesStore.RemoverPendente();
+                    bool canceladoPeloWindows = erro.StartsWith("A atualização foi cancelada na confirmação do Windows.", StringComparison.Ordinal);
+                    string mensagem = canceladoPeloWindows
+                        ? "A permissão do Windows foi cancelada. O SUB continua aberto e nada foi atualizado. Você pode tentar novamente quando puder."
+                        : erro;
+                    MessageBox.Show(mensagem, "Atualização", MessageBoxButtons.OK,
+                        canceladoPeloWindows ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+                    lblStatusAtualizacao.Text = canceladoPeloWindows
+                        ? "Permissão cancelada. O SUB continua na versão atual."
+                        : "Falha ao iniciar o atualizador.";
                     btnAtualizar.Visible = true;
                     return;
                 }
@@ -295,7 +290,7 @@ namespace SUB.Forms.Configuracoes
         {
             try
             {
-                var pasta = Path.Combine(Application.StartupPath, "logs");
+                var pasta = Path.Combine(AppPaths.AppDataFolder, "logs");
                 Directory.CreateDirectory(pasta);
                 File.AppendAllText(Path.Combine(pasta, "configuracao_atualizacao.log"), DateTime.Now + " - " + mensagem + Environment.NewLine);
             }

@@ -19,9 +19,14 @@ namespace SUB.Forms.Configuracoes
                 throw new ArgumentNullException(nameof(manifesto));
             lblVersao.Text = "SUB " + (VersaoAplicativo.Formatar(manifesto.Versao) ?? "—");
             lblData.Text = string.IsNullOrWhiteSpace(manifesto.Data) ? string.Empty : "Publicada em " + manifesto.Data.Trim();
-            lblSubtitulo.Text = instalada ? "Atualização instalada. Confira o que mudou." : "Confira as melhorias e correções desta versão.";
+            lblSubtitulo.Text = instalada
+                ? "Atualização instalada. Confira o que mudou."
+                : permitirAtualizacao
+                    ? "Depois do download, o Windows pedirá autorização. O SUB fecha e abre sozinho."
+                    : "Confira as melhorias e correções desta versão.";
             rtbNovidades.Text = string.IsNullOrWhiteSpace(manifesto.Notas) ? "Não foram informadas notas para esta versão." : ConfiguracaoForm.TruncarNotas(manifesto.Notas);
             btnContinuar.Visible = permitirAtualizacao;
+            btnContinuar.Text = permitirAtualizacao ? "Baixar e atualizar" : "Continuar atualização";
             btnFechar.Text = permitirAtualizacao ? "Agora não" : "Entendi";
             btnFechar.DialogResult = permitirAtualizacao ? DialogResult.Cancel : DialogResult.OK;
             AcceptButton = permitirAtualizacao ? btnContinuar : btnFechar;

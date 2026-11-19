@@ -104,11 +104,15 @@ class TesteFormD
             var notas = (RichTextBox)popup.Controls.Find("rtbNovidades", true)[0];
             var continuar = (Button)popup.Controls.Find("btnContinuar", true)[0];
             var fechar = (Button)popup.Controls.Find("btnFechar", true)[0];
+            var subtitulo = (Label)popup.Controls.Find("lblSubtitulo", true)[0];
+            bool subtituloCabe = TextRenderer.MeasureText(subtitulo.Text, subtitulo.Font,
+                new Size(int.MaxValue, int.MaxValue), TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width <= subtitulo.Width;
             Verificar("popup-notas-texto-seguro", notas.ReadOnly && !notas.DetectUrls && notas.Text == manifesto.Notas,
                 "as notas devem ser texto simples e somente leitura");
-            Verificar("popup-confirmacao-opcional", continuar.DialogResult == DialogResult.OK &&
-                fechar.DialogResult == DialogResult.Cancel && popup.AcceptButton == continuar,
-                "a atualizacao deve permitir cancelar antes da senha");
+            Verificar("popup-confirmacao-atualizacao", continuar.DialogResult == DialogResult.OK &&
+                fechar.DialogResult == DialogResult.Cancel && popup.AcceptButton == continuar &&
+                continuar.Text == "Baixar e atualizar" && subtitulo.Text.Contains("Windows") && subtituloCabe,
+                "as notas devem explicar o fluxo, caber no cabecalho e oferecer uma unica confirmacao antes do download");
             Rectangle posicao = notas.Bounds;
             foreach (var tema in ThemeManager.Presets)
             {
@@ -388,11 +392,12 @@ class TesteFormD
     static void TestarTemaAplicado()
     {
         var primaria = Color.FromArgb(31, 72, 126);
+        var btnSalvar = Campo<Button>("btnSalvar");
+        btnSalvar.Enabled = true;
         var lblNome = Campo<Label>("lblNome");
         ThemeManager.Apply(form, primaria);
         Application.DoEvents();
 
-        var btnSalvar = Campo<Button>("btnSalvar");
         var btnCancelarDownload = Campo<CustomButton>("btnCancelarDownload");
         var btnVerificar = Campo<CustomButton>("btnVerificar");
 
@@ -451,7 +456,7 @@ class TesteFormD
         var aceitar = typeof(AtualizacaoService).GetMethod("UrlPacoteAceitavel",
             BindingFlags.NonPublic | BindingFlags.Static);
         string[] permitidas = {
-            "https://github.com/LouasDev/SistemaBiblioteca/releases/download/v1.0.2/SUB-1.0.2.zip",
+            "https://github.com/LouasDev/SistemaBiblioteca/releases/download/v1.0.2/SUB-Atualizacao-1.0.2.zip",
             "https://release-assets.githubusercontent.com/pacote.zip"
         };
         foreach (string url in permitidas)

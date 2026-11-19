@@ -28,7 +28,6 @@
         /// </summary>
         private void InitializeComponent()
         {
-            this.lblAvisoEmail = new System.Windows.Forms.Label();
             this.DataNascAst = new System.Windows.Forms.Label();
             this.lblNome = new System.Windows.Forms.Label();
             this.Titulo = new System.Windows.Forms.Label();
@@ -69,18 +68,6 @@
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             this.SuspendLayout();
-            // 
-            // lblAvisoEmail
-            // 
-            this.lblAvisoEmail.Anchor = System.Windows.Forms.AnchorStyles.Top;
-            this.lblAvisoEmail.AutoSize = true;
-            this.lblAvisoEmail.Font = new System.Drawing.Font("Segoe UI Semibold", 8.25F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Italic))), System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblAvisoEmail.ForeColor = System.Drawing.Color.Gray;
-            this.lblAvisoEmail.Location = new System.Drawing.Point(220, 305);
-            this.lblAvisoEmail.Name = "lblAvisoEmail";
-            this.lblAvisoEmail.Size = new System.Drawing.Size(307, 13);
-            this.lblAvisoEmail.TabIndex = 14;
-            this.lblAvisoEmail.Text = "*Sem e-mail cadastrado, a pessoa não receberá notificações.";
             // 
             // DataNascAst
             // 
@@ -414,8 +401,8 @@
             this.lstSugestoesTurma.Name = "lstSugestoesTurma";
             this.lstSugestoesTurma.ScrollAlwaysVisible = true;
             this.lstSugestoesTurma.Size = new System.Drawing.Size(840, 79);
-            this.lstSugestoesTurma.TabStop = false;
             this.lstSugestoesTurma.TabIndex = 18;
+            this.lstSugestoesTurma.TabStop = false;
             this.lstSugestoesTurma.Visible = false;
             this.lstSugestoesTurma.Click += new System.EventHandler(this.lstSugestoesTurma_Click);
             this.lstSugestoesTurma.KeyDown += new System.Windows.Forms.KeyEventHandler(this.lstSugestoesTurma_KeyDown);
@@ -445,7 +432,6 @@
             this.panel1.Controls.Add(this.lblSubtitulo);
             this.panel1.Controls.Add(this.Titulo);
             this.panel1.Controls.Add(this.lblNome);
-            this.panel1.Controls.Add(this.lblAvisoEmail);
             this.panel1.Controls.Add(this.panel2);
             this.panel1.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panel1.ImeMode = System.Windows.Forms.ImeMode.Off;
@@ -550,6 +536,7 @@
             // cbUsuario
             // 
             this.cbUsuario.Anchor = System.Windows.Forms.AnchorStyles.Top;
+            this.cbUsuario.ArrowColor = System.Drawing.Color.Empty;
             this.cbUsuario.BackColor = System.Drawing.Color.WhiteSmoke;
             this.cbUsuario.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(224)))));
             this.cbUsuario.BorderRadius = 8;
@@ -560,6 +547,8 @@
             this.cbUsuario.Font = new System.Drawing.Font("Segoe UI", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(20)))), ((int)(((byte)(42)))), ((int)(((byte)(60)))));
             this.cbUsuario.FormattingEnabled = true;
+            this.cbUsuario.HighlightColor = System.Drawing.Color.Empty;
+            this.cbUsuario.HighlightTextColor = System.Drawing.Color.Empty;
             this.cbUsuario.Items.AddRange(new object[] {
             "Aluno(a)",
             "Bibliotecário(a)",
@@ -568,6 +557,7 @@
             this.cbUsuario.ItemsFont = new System.Drawing.Font("Segoe UI", 15.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbUsuario.Location = new System.Drawing.Point(220, 170);
             this.cbUsuario.Name = "cbUsuario";
+            this.cbUsuario.PlaceholderColor = System.Drawing.Color.Gray;
             this.cbUsuario.PlaceholderFont = new System.Drawing.Font("Segoe UI", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbUsuario.PlaceholderMargin = 10;
             this.cbUsuario.PlaceholderText = "Selecione o tipo de usuário...";
@@ -623,9 +613,9 @@
             this.dtpDataNasc.PlaceholderFont = new System.Drawing.Font("Segoe UI", 12.2F);
             this.dtpDataNasc.PlaceholderText = "";
             this.dtpDataNasc.SelectedDate = new System.DateTime(2025, 11, 1, 0, 0, 0, 0);
+            this.dtpDataNasc.SeparatorColor = System.Drawing.Color.FromArgb(((int)(((byte)(200)))), ((int)(((byte)(200)))), ((int)(((byte)(200)))));
             this.dtpDataNasc.Size = new System.Drawing.Size(400, 40);
             this.dtpDataNasc.TabIndex = 7;
-            this.dtpDataNasc.TabStop = true;
             this.dtpDataNasc.Value = new System.DateTime(2025, 11, 1, 0, 0, 0, 0);
             // 
             // txtConfirmSenha
@@ -758,8 +748,6 @@
         }
 
         #endregion
-
-        private System.Windows.Forms.Label lblAvisoEmail;
         private System.Windows.Forms.Label DataNascAst;
         private RoundedMaskedTextBox mtxCPF;
         public System.Windows.Forms.Label lblNome;

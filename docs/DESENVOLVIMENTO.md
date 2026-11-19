@@ -40,7 +40,7 @@ Para distribuição, o projeto principal utiliza a configuração **`1.0`**, com
 | Interface | Windows Forms · controles personalizados |
 | Persistência | SQL Server Compact 4.0 · ADO.NET |
 | Planilhas | ClosedXML |
-| Documentos PDF | iTextSharp · PDFsharp |
+| Documentos PDF | PDFsharp |
 | Códigos de barras | ZXing.Net |
 | Configurações e manifestos | Newtonsoft.Json |
 | Atualizador | Executável separado, `SUB-UPDATER` |

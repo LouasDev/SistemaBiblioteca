@@ -241,7 +241,7 @@
             this.btnCancelarDownload.PressedColor = System.Drawing.Color.FromArgb(((int)(((byte)(18)))), ((int)(((byte)(47)))), ((int)(((byte)(82)))));
             this.btnCancelarDownload.ShowBorder = false;
             this.btnCancelarDownload.Size = new System.Drawing.Size(160, 34);
-            this.btnCancelarDownload.TabIndex = 4;
+            this.btnCancelarDownload.TabIndex = 6;
             this.btnCancelarDownload.Text = "Cancelar download";
             this.btnCancelarDownload.UseVisualStyleBackColor = false;
             this.btnCancelarDownload.Visible = false;
@@ -351,7 +351,7 @@
             this.pbVerificando.Name = "pbVerificando";
             this.pbVerificando.Size = new System.Drawing.Size(1208, 24);
             this.pbVerificando.Style = System.Windows.Forms.ProgressBarStyle.Marquee;
-            this.pbVerificando.TabIndex = 6;
+            this.pbVerificando.TabIndex = 7;
             this.pbVerificando.Visible = false;
             // 
             // pbDownload
@@ -359,7 +359,7 @@
             this.pbDownload.Location = new System.Drawing.Point(16, 142);
             this.pbDownload.Name = "pbDownload";
             this.pbDownload.Size = new System.Drawing.Size(1208, 24);
-            this.pbDownload.TabIndex = 7;
+            this.pbDownload.TabIndex = 8;
             this.pbDownload.Visible = false;
             // 
             // btnSalvar

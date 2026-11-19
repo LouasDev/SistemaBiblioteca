@@ -44,8 +44,9 @@ completa pela interface já foi concluída.
 2. Manifesto inexistente: conferir a informação de ausência de versão publicada
    quando a resposta é HTTP 404.
 3. Assinatura inválida: alterar a assinatura fictícia; conferir bloqueio da atualização.
-4. Senha incorreta ou cancelada: conferir que nenhum download é iniciado.
-5. Confirmação recusada: conferir que a atualização não prossegue.
+4. Fechar as notas em “Agora não”: conferir que nenhum download é iniciado.
+5. Cancelar o pedido de permissão do Windows: conferir que o SUB continua aberto,
+   a versão instalada permanece igual e não fica aviso de atualização pendente.
 6. Cancelamento durante download: conferir ausência de arquivo `.part` abandonado
    na área de dados da conta de teste e retorno dos controles ao estado utilizável.
 7. Fechamento da tela durante download: conferir cancelamento sem travamento.
@@ -54,9 +55,12 @@ completa pela interface já foi concluída.
 
 ## Atualização completa
 
-1. Consulte a versão superior, confirme senha e instalação e acompanhe o download.
+1. Consulte a versão superior, leia as notas, clique em “Baixar e atualizar” e acompanhe o download.
+   O pacote já baixado deve ser reaproveitado se a permissão do Windows for cancelada
+   e a tentativa for iniciada novamente.
 2. Confira a criação das cópias locais de atualização em `%LOCALAPPDATA%\SUB\backups`.
-3. Confirme que o SUB fecha, o atualizador aplica o pacote e o aplicativo reabre.
+3. Confirme a permissão do Windows quando o download terminar; depois confira que o
+   SUB fecha, o atualizador aplica o pacote e o aplicativo reabre sozinho.
 4. Entre com a conta de teste, confira a versão efetiva e verifique novamente.
 5. Confirme a preservação dos cadastros e a aplicação das migrações necessárias.
 6. Em um cenário de falha preparado, consulte o log e o `RESTAURACAO.txt` na pasta

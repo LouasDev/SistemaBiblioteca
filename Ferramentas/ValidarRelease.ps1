@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Pasta = (Join-Path (Split-Path $PSScriptRoot -Parent) '.artifacts\releases\v1.0.0'),
     [switch]$PermitirSemAssinatura
 )
@@ -69,9 +69,37 @@ try {
     if ($proibidos.Count -gt 0) { throw ('O ZIP contém dados ou segredo: ' + ($proibidos.FullName -join ', ')) }
     $licencaRestritiva = @($arquivoZip.Entries | Where-Object { $_.FullName -ieq 'itextsharp.dll' })
     if ($licencaRestritiva.Count -gt 0) { throw 'O ZIP contém iTextSharp, removido por sua licença AGPL.' }
-    foreach ($nome in @('SUB.exe', 'SUB-UPDATER.exe', 'arquivos.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'Resources/sub-monocromatico.png')) {
-        if (!($arquivoZip.Entries | Where-Object { $_.FullName -eq $nome })) { throw "O ZIP não contém $nome na raiz." }
+    foreach ($nome in @(
+        'SUB.exe',
+        'SUB.exe.config',
+        'SUB-UPDATER.exe',
+        'System.Data.SqlServerCe.dll',
+        'x86/sqlceca40.dll',
+        'x86/sqlcecompact40.dll',
+        'x86/sqlceme40.dll',
+        'x86/sqlceqp40.dll',
+        'x86/sqlcese40.dll',
+        'x86/Microsoft.VC90.CRT/msvcr90.dll',
+        'amd64/sqlceca40.dll',
+        'amd64/sqlcecompact40.dll',
+        'amd64/sqlceme40.dll',
+        'amd64/sqlceqp40.dll',
+        'amd64/sqlcese40.dll',
+        'amd64/Microsoft.VC90.CRT/msvcr90.dll',
+        'PT/System.Data.SqlServerCe.resources.dll',
+        'arquivos.txt',
+        'LICENSE',
+        'THIRD-PARTY-NOTICES.md',
+        'Resources/sub-monocromatico.png'
+    )) {
+        if (!($arquivoZip.Entries | Where-Object { ($_.FullName -replace '\\', '/') -eq $nome })) { throw "O ZIP não contém $nome." }
     }
 } finally { $arquivoZip.Dispose() }
+
+$sqlCePacote = Join-Path $Pasta 'pacote\System.Data.SqlServerCe.dll'
+$sqlCeNome = [System.Reflection.AssemblyName]::GetAssemblyName($sqlCePacote)
+if ($sqlCeNome.Version.ToString() -ne '4.0.0.1') {
+    throw "A System.Data.SqlServerCe.dll empacotada tem versão $($sqlCeNome.Version), mas o deploy privado exige 4.0.0.1."
+}
 
 Write-Output "Validação local aprovada para v$versao. Assinatura: $(if (Test-Path $assinaturaPath) { 'válida' } else { 'pendente' })."

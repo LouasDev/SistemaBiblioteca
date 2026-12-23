@@ -58,7 +58,20 @@ namespace SUB
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Falha ao preparar o banco de dados.\n\n" + ex.Message + "\n\nSe uma atualização recente for a causa, os arquivos da versão anterior e o backup" + "\ndo banco ficaram em:\n" + AppPaths.BackupsFolder + "\n\nConsulte o texto RESTAURACAO.txt na pasta de rollback correspondente.", "SUB", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    string detalhe = ex.Message;
+                    if (ex.InnerException != null && !string.IsNullOrWhiteSpace(ex.InnerException.Message))
+                        detalhe += "\n\nDetalhe técnico: " + ex.InnerException.Message;
+
+                    MessageBox.Show(
+                        "Não foi possível preparar o banco de dados local do SUB.\n\n" +
+                        detalhe +
+                        "\n\nSe esta for uma instalação nova, execute novamente o instalador oficial (SUB-Setup) para garantir que todos os componentes do banco local estejam presentes na pasta do aplicativo." +
+                        "\n\nSe o erro ocorreu após uma atualização recente, os arquivos da versão anterior e o backup do banco ficaram em:\n" +
+                        AppPaths.BackupsFolder +
+                        "\n\nConsulte o texto RESTAURACAO.txt na pasta de rollback correspondente.",
+                        "SUB",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                     return;
                 }
 

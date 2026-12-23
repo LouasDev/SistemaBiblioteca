@@ -25,7 +25,7 @@ namespace SUB.Utils
             "release-assets.githubusercontent.com",
             "raw.githubusercontent.com"
         };
-        private const string ChavePublicaAssinaturaXml = "<RSAKeyValue><Modulus>sRFREn6nY1ybpGJgg6uSw1w1/SDxlX4ffVlte1AyLIo4WQvTbLjqaFOCJM4lut9AHRrfnJ4GL+4jXacX4dObBAXFGdt8aUfvQc2JzlxhRMwr7Y4aupSGWo1bfagVMSkbVP5dgiARoM64lY5Bkeckf47+srP+j28PSha+aZnk8UE=</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
+        private const string ChavePublicaAssinaturaXml = "<RSAKeyValue><Modulus>rIsNQJZZE86st3cXLiauT6kB8Mq9dRTbhHtUJBVC2ul2jFnJ9fX8jACaVXzsNh0FKBORM4KYJ8vldDhSyQJSH/cJM4aRTlJnKTOnuYoIVffzKm4MftA87q4RA1QMikAF9yi24F/KEzF9C1MWgUPWxJ6ePBQu+ein2Xo0eWsEiA3neFl8+HTyjTVIi2tISMzls3WY1YGHZBeIHAML9E2uBkovj88kYYiZWJrrlIEYBuGQlCw6+nsm+nIUd6qJq4Ko30c0dvexumuhCtm37pH1A2bIj4i9MBX6TnT+VC82kZE9sV9+go9AFxfcUD0wHJeRF9gfP1gs99dTkuKEvxT5uQ==</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
         // Uso exclusivo de testes automatizados (harness da Etapa D): quando preenchido,
         // VerificarAsync consulta esta URL em vez do App.config. Nulo em produção.
 #pragma warning disable 0649

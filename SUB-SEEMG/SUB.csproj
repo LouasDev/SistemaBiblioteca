@@ -156,9 +156,10 @@
       <HintPath>packages\System.Configuration.ConfigurationManager.8.0.0\lib\net462\System.Configuration.ConfigurationManager.dll</HintPath>
     </Reference>
     <Reference Include="System.Core" />
-    <Reference Include="System.Data.SqlServerCe, Version=4.0.0.0, Culture=neutral, PublicKeyToken=89845dcd8080cc91, processorArchitecture=MSIL">
+    <Reference Include="System.Data.SqlServerCe, Version=4.0.0.1, Culture=neutral, PublicKeyToken=89845dcd8080cc91, processorArchitecture=MSIL">
       <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\..\..\..\..\..\Program Files\Microsoft SQL Server Compact Edition\v4.0\Desktop\System.Data.SqlServerCe.dll</HintPath>
+      <HintPath>$(SqlCePrivateDir)\System.Data.SqlServerCe.dll</HintPath>
+      <Private>True</Private>
     </Reference>
     <Reference Include="System.Design" />
     <Reference Include="System.Diagnostics.DiagnosticSource, Version=9.0.0.15, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
@@ -635,7 +636,21 @@
     <None Include="Resources\sub-full.png" />
     <None Include="Resources\sub-200x200px.png" />
   </ItemGroup>
+  <PropertyGroup>
+    <SqlCePrivateDir Condition="Exists('$(ProgramW6432)\Microsoft SQL Server Compact Edition\v4.0\Private\System.Data.SqlServerCe.dll')">$(ProgramW6432)\Microsoft SQL Server Compact Edition\v4.0\Private</SqlCePrivateDir>
+    <SqlCePrivateDir Condition="'$(SqlCePrivateDir)' == ''">$(ProgramFiles)\Microsoft SQL Server Compact Edition\v4.0\Private</SqlCePrivateDir>
+  </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Target Name="CopiarSqlServerCePrivado" AfterTargets="Build" Condition="Exists('$(SqlCePrivateDir)')">
+    <ItemGroup>
+      <SqlCeArquivosX86 Include="$(SqlCePrivateDir)\x86\**\*" />
+      <SqlCeArquivosAmd64 Include="$(SqlCePrivateDir)\amd64\**\*" />
+      <SqlCeArquivosPT Include="$(SqlCePrivateDir)\PT\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SqlCeArquivosX86)" DestinationFiles="@(SqlCeArquivosX86->'$(OutDir)x86\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SqlCeArquivosAmd64)" DestinationFiles="@(SqlCeArquivosAmd64->'$(OutDir)amd64\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SqlCeArquivosPT)" DestinationFiles="@(SqlCeArquivosPT->'$(OutDir)PT\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
   <Import Project="packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets" Condition="Exists('packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>

@@ -74,6 +74,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Instalador: String;
+  Parametros: String;
   CodigoSaida: Integer;
   Tamanho: Int64;
 begin
@@ -84,18 +85,25 @@ begin
   try
     Tamanho := DownloadTemporaryFile(Net48WebInstaller, 'ndp48-web.exe', '', nil);
   except
-    Result := 'Não foi possível baixar o .NET Framework 4.8. Verifique a conexão e tente novamente.';
+    Result :=
+      'Este computador ainda não possui o Microsoft .NET Framework 4.8 e não foi possível baixá-lo pela internet.' + #13#10 + #13#10 +
+      'Se este computador estiver sem internet (ambiente escolar/institucional), peça à equipe de TI para instalar o pacote offline do .NET Framework 4.8 e execute o instalador do SUB novamente.';
     exit;
   end;
 
   if Tamanho <= 0 then
   begin
-    Result := 'O instalador do .NET Framework 4.8 não foi baixado corretamente.';
+    Result := 'O instalador do .NET Framework 4.8 não foi baixado corretamente. Verifique a conexão e tente novamente.';
     exit;
   end;
 
   Instalador := ExpandConstant('{tmp}\ndp48-web.exe');
-  if not Exec(Instalador, '/passive /norestart', '', SW_SHOW, ewWaitUntilTerminated, CodigoSaida) then
+  if WizardSilent then
+    Parametros := '/q /norestart'
+  else
+    Parametros := '/passive /norestart';
+
+  if not Exec(Instalador, Parametros, '', SW_SHOW, ewWaitUntilTerminated, CodigoSaida) then
   begin
     Result := 'Não foi possível iniciar a instalação do .NET Framework 4.8.';
     exit;
